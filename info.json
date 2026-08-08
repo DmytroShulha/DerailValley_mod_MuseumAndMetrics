@@ -1,0 +1,8 @@
+{
+  "Id": "UnrestoredMuseumLocoTracker",
+  "DisplayName": "Unrestored Museum Loco Tracker And Loco Metrics",
+  "Author": "DSH",
+  "Version": "1.0.0",
+  "AssemblyName": "DerailValleyMuseumMap.dll",
+  "EntryMethod": "DerailValleyMuseumMap.Main.Load"
+}

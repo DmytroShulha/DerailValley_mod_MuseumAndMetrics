@@ -1,0 +1,9 @@
+<Solution>
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+  </Configurations>
+  <Project Path="DerailValleyMuseumMap/DerailValleyMuseumMap.csproj" Id="7f310791-6728-47d1-a17a-74ff46cdb048">
+    <Platform Solution="*|x64" Project="x64" />
+  </Project>
+</Solution>
