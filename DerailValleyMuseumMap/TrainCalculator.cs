@@ -180,12 +180,11 @@ namespace DerailValleyMuseumMap
                     }
                 }
 
-                // Braked Mass: Car must belong to the controlling active brakeset and not be cut out
+                // Braked Mass: Car must belong to the controlling active brakeset
                 if (referenceBrakeset != null &&
                     car.brakeSystem != null &&
                     car.brakeSystem.brakeset != null &&
-                    car.brakeSystem.brakeset == referenceBrakeset &&
-                    !car.brakeSystem.trainBrakeCutout)
+                    car.brakeSystem.brakeset == referenceBrakeset)
                 {
                     stats.BrakedMassTons += totalCarMassKg / 1000f;
                 }
