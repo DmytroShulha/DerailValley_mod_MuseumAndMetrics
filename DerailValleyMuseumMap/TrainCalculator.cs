@@ -30,6 +30,10 @@ namespace DerailValleyMuseumMap
         public float ThrottleValue;
         public bool IsThrottleNotched;
         public float ThrottleNotchCount;
+        public bool HasDynamicBrake;
+        public float DynamicBrakeValue;
+        public bool IsDynamicBrakeNotched;
+        public float DynamicBrakeNotchCount;
         public float LocoBrakeValue;
         public float TrainBrakeValue;
     }
@@ -122,6 +126,14 @@ namespace DerailValleyMuseumMap
                     stats.ThrottleValue = overrider.Throttle.Value;
                     stats.IsThrottleNotched = overrider.Throttle.IsNotched;
                     stats.ThrottleNotchCount = overrider.Throttle.NotchCount;
+                }
+
+                if (overrider.DynamicBrake != null)
+                {
+                    stats.HasDynamicBrake = true;
+                    stats.DynamicBrakeValue = overrider.DynamicBrake.Value;
+                    stats.IsDynamicBrakeNotched = overrider.DynamicBrake.IsNotched;
+                    stats.DynamicBrakeNotchCount = overrider.DynamicBrake.NotchCount;
                 }
 
                 if (overrider.IndependentBrake != null)

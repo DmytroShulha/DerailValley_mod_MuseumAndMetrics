@@ -116,6 +116,10 @@ public struct ExtendedTrainStats
     public float ThrottleValue;        // Current throttle value (0.0 to 1.0)
     public bool IsThrottleNotched;     // True if throttle lever uses notch steps
     public float ThrottleNotchCount;   // Number of notches on the throttle lever
+    public bool HasDynamicBrake;       // True if locomotive has dynamic brake control
+    public float DynamicBrakeValue;    // Current dynamic brake value (0.0 to 1.0)
+    public bool IsDynamicBrakeNotched; // True if dynamic brake lever uses notch steps
+    public float DynamicBrakeNotchCount;// Number of notches on the dynamic brake lever
     public float LocoBrakeValue;       // Independent brake value (0.0 to 1.0)
     public float TrainBrakeValue;      // Train brake value (0.0 to 1.0)
 }
@@ -150,7 +154,7 @@ Unity script managing the rendering of the on-screen telemetry console. Inherits
     * Obtains stats from `TrainCalculator` and draws a UI Box at the top-right of the screen (`Screen.width - width - margin, margin`). The box size (height) adapts dynamically depending on which metrics are currently enabled.
     * Renders enabled metrics:
       * **Consist Metrics Title**: Integrates active running locomotive count (e.g. `Consist Metrics (2)`) if `showActiveLocos` is true and locomotives are active.
-      * **Throttle level** with green progress bar (value shown as `Trot X/Y` or `Trot X%` inside the left label area) - if `showThrottle` is true and player is inside a locomotive.
+      * **Throttle / Dynamic brake level** with dynamic progress bar - if `showThrottle` is true and player is inside a locomotive. Displays dynamic brake in **blue** (`DynB X/Y` or `DynB X%`) when applied (`DynamicBrakeValue > 0.01`), or throttle in **green** (`Trot X/Y` or `Trot X%`) when idle/accelerating.
       * **Locomotive (independent) brake level** with yellow progress bar (no percentage suffix text) - if `showLocoBrake` is true and player is inside a locomotive.
       * **Train brake level** with red progress bar (no percentage suffix text) - if `showTrainBrake` is true and player is inside a locomotive.
       * **Consist size & Length** combined in a single line (e.g. `Cars: 2  |  Length: 20.4 m`) - based on `showCars` and `showLength`.

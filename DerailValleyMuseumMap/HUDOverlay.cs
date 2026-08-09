@@ -97,11 +97,29 @@ namespace DerailValleyMuseumMap
             {
                 if (drawThrottle)
                 {
-                    string throttleLabel = stats.IsThrottleNotched && stats.ThrottleNotchCount > 0
-                        ? $"Trot {(int)Math.Round(stats.ThrottleValue * stats.ThrottleNotchCount)}/{stats.ThrottleNotchCount}"
-                        : $"Trot {stats.ThrottleValue * 100f:F0}%";
+                    bool isDynamicBraking = stats.HasDynamicBrake && stats.DynamicBrakeValue > 0.01f;
+                    string controlLabel;
+                    Color barColor;
+                    float barValue;
 
-                    DrawControlBar(throttleLabel, stats.ThrottleValue, new Color(0.2f, 0.8f, 0.2f));
+                    if (isDynamicBraking)
+                    {
+                        controlLabel = stats.IsDynamicBrakeNotched && stats.DynamicBrakeNotchCount > 0
+                            ? $"DynB {(int)Math.Round(stats.DynamicBrakeValue * stats.DynamicBrakeNotchCount)}/{stats.DynamicBrakeNotchCount}"
+                            : $"DynB {stats.DynamicBrakeValue * 100f:F0}%";
+                        barColor = new Color(0.15f, 0.55f, 1.0f);
+                        barValue = stats.DynamicBrakeValue;
+                    }
+                    else
+                    {
+                        controlLabel = stats.IsThrottleNotched && stats.ThrottleNotchCount > 0
+                            ? $"Trot {(int)Math.Round(stats.ThrottleValue * stats.ThrottleNotchCount)}/{stats.ThrottleNotchCount}"
+                            : $"Trot {stats.ThrottleValue * 100f:F0}%";
+                        barColor = new Color(0.2f, 0.8f, 0.2f);
+                        barValue = stats.ThrottleValue;
+                    }
+
+                    DrawControlBar(controlLabel, barValue, barColor);
                 }
 
                 if (drawLocoBrake)
