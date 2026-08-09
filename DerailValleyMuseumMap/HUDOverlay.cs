@@ -206,16 +206,25 @@ namespace DerailValleyMuseumMap
 
             // Compute layout position for graphical bar
             Rect barRect = GUILayoutUtility.GetRect(135f, 15f);
-            // Draw background box (gives border and empty well background)
-            GUI.Box(barRect, "");
-            if (value > 0.01f)
+
+            // 1. Draw 1px visible outline border (crisp slate-gray for visibility in dark cabs)
+            GUI.color = new Color(0.55f, 0.58f, 0.62f, 0.95f);
+            GUI.DrawTexture(barRect, Texture2D.whiteTexture);
+
+            // 2. Draw dark well background (1px inset)
+            GUI.color = new Color(0.12f, 0.12f, 0.14f, 0.95f);
+            Rect innerRect = new Rect(barRect.x + 1f, barRect.y + 1f, barRect.width - 2f, barRect.height - 2f);
+            GUI.DrawTexture(innerRect, Texture2D.whiteTexture);
+
+            // 3. Draw filled portion
+            if (value > 0.005f)
             {
                 GUI.color = color;
-                // Draw filled portion proportional to the value, inset by 1px to fit inside the border
-                float fillWidth = (barRect.width - 2f) * Mathf.Clamp01(value);
-                GUI.DrawTexture(new Rect(barRect.x + 1f, barRect.y + 1f, fillWidth, barRect.height - 2f), Texture2D.whiteTexture);
-                GUI.color = Color.white;
+                float fillWidth = innerRect.width * Mathf.Clamp01(value);
+                GUI.DrawTexture(new Rect(innerRect.x, innerRect.y, fillWidth, innerRect.height), Texture2D.whiteTexture);
             }
+
+            GUI.color = Color.white;
 
             if (!string.IsNullOrEmpty(valueText))
             {
