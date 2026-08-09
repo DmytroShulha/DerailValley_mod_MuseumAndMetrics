@@ -207,21 +207,19 @@ namespace DerailValleyMuseumMap
             // Compute layout position for graphical bar
             Rect barRect = GUILayoutUtility.GetRect(135f, 15f);
 
-            // 1. Draw 1px visible outline border (crisp slate-gray for visibility in dark cabs)
+            // 1. Draw 1px hollow outline border (top, bottom, left, right)
             GUI.color = new Color(0.55f, 0.58f, 0.62f, 0.95f);
-            GUI.DrawTexture(barRect, Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(barRect.x, barRect.y, barRect.width, 1f), Texture2D.whiteTexture); // Top
+            GUI.DrawTexture(new Rect(barRect.x, barRect.y + barRect.height - 1f, barRect.width, 1f), Texture2D.whiteTexture); // Bottom
+            GUI.DrawTexture(new Rect(barRect.x, barRect.y, 1f, barRect.height), Texture2D.whiteTexture); // Left
+            GUI.DrawTexture(new Rect(barRect.x + barRect.width - 1f, barRect.y, 1f, barRect.height), Texture2D.whiteTexture); // Right
 
-            // 2. Draw dark well background (1px inset)
-            GUI.color = new Color(0.12f, 0.12f, 0.14f, 0.95f);
-            Rect innerRect = new Rect(barRect.x + 1f, barRect.y + 1f, barRect.width - 2f, barRect.height - 2f);
-            GUI.DrawTexture(innerRect, Texture2D.whiteTexture);
-
-            // 3. Draw filled portion
+            // 2. Draw filled portion inside the border
             if (value > 0.005f)
             {
                 GUI.color = color;
-                float fillWidth = innerRect.width * Mathf.Clamp01(value);
-                GUI.DrawTexture(new Rect(innerRect.x, innerRect.y, fillWidth, innerRect.height), Texture2D.whiteTexture);
+                float fillWidth = (barRect.width - 2f) * Mathf.Clamp01(value);
+                GUI.DrawTexture(new Rect(barRect.x + 1f, barRect.y + 1f, fillWidth, barRect.height - 2f), Texture2D.whiteTexture);
             }
 
             GUI.color = Color.white;
