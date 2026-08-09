@@ -66,8 +66,30 @@ namespace DerailValleyMuseumMap
                 }
             }
 
-            // 2. Determine Rear-Car Brake Pipe Pressure
+            // 1b. Determine Reference Controlling Brakeset
+            object referenceBrakeset = null;
             TrainCar playerCar = PlayerManager.Car;
+            if (playerCar != null && trainset.cars.Contains(playerCar) && playerCar.brakeSystem != null && playerCar.brakeSystem.brakeset != null)
+            {
+                referenceBrakeset = playerCar.brakeSystem.brakeset;
+            }
+            else
+            {
+                foreach (TrainCar car in trainset.cars)
+                {
+                    if (car != null && car.IsLoco && car.brakeSystem != null && car.brakeSystem.brakeset != null)
+                    {
+                        referenceBrakeset = car.brakeSystem.brakeset;
+                        break;
+                    }
+                }
+                if (referenceBrakeset == null)
+                {
+                    referenceBrakeset = firstBrakeset;
+                }
+            }
+
+            // 2. Determine Rear-Car Brake Pipe Pressure
             TrainCar tailCar = null;
             if (playerCar != null && trainset.cars.Count > 1)
             {
@@ -146,8 +168,12 @@ namespace DerailValleyMuseumMap
                     }
                 }
 
-                // Braked Mass
-                if (car.brakeSystem != null && car.brakeSystem.hasTrainBrake)
+                // Braked Mass: Car must belong to the controlling active brakeset and not be cut out
+                if (referenceBrakeset != null &&
+                    car.brakeSystem != null &&
+                    car.brakeSystem.brakeset != null &&
+                    car.brakeSystem.brakeset == referenceBrakeset &&
+                    !car.brakeSystem.trainBrakeCutout)
                 {
                     stats.BrakedMassTons += totalCarMassKg / 1000f;
                 }

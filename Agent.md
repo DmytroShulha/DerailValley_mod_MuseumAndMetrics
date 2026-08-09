@@ -105,7 +105,7 @@ public struct ExtendedTrainStats
     public float TotalLengthMeters;    // Total coupler-to-coupler length
     public int HandbrakesSetCount;     // Number of active/applied handbrakes
     public int TotalHandbrakesCount;   // Number of handbrake-capable cars
-    public float BrakedMassTons;       // Mass of cars equipped with train brakes
+    public float BrakedMassTons;       // Mass of cars connected to the active brake line (and not cut out)
     public float BrakedPercentage;     // Percentage of total mass that is braked
     public int HazmatCarCount;         // Number of cars carrying dangerous goods
     public bool IsBrakeLineComplete;   // True if consist brake line is contiguous
