@@ -151,18 +151,19 @@ Unity script managing the rendering of the on-screen telemetry console. Inherits
 * **Methods**:
   * `private void OnGUI()`: Runs on the Unity GUI layout step.
     * Checks if the overlay configuration is enabled, the game is running (`Application.isPlaying`), and the player is currently driving or inside a car (`PlayerManager.Car != null`).
-    * Obtains stats from `TrainCalculator` and draws a UI Box at the top-right of the screen (`Screen.width - width - margin, margin`). The box size (height) adapts dynamically depending on which metrics are currently enabled.
+    * Obtains stats from `TrainCalculator` and draws a UI Box anchored to the configured screen corner (`TopLeft`, `TopRight`, `BottomLeft`, `BottomRight` via `Settings.hudPosition`). The box dimensions (`width: 250f`, dynamic `height: 30f + lineCount * 22f`) adapt automatically based on which metrics are enabled.
     * Renders enabled metrics:
       * **Consist Metrics Title**: Integrates active running locomotive count (e.g. `Consist Metrics (2)`) if `showActiveLocos` is true and locomotives are active.
-      * **Throttle / Dynamic brake level** with dynamic progress bar - if `showThrottle` is true and player is inside a locomotive. Displays dynamic brake in **blue** (`DynB X/Y` or `DynB X%`) when applied (`DynamicBrakeValue > 0.01`), or throttle in **green** (`Trot X/Y` or `Trot X%`) when idle/accelerating.
-      * **Locomotive (independent) brake level** with yellow progress bar (no percentage suffix text) - if `showLocoBrake` is true and player is inside a locomotive.
-      * **Train brake level** with red progress bar (no percentage suffix text) - if `showTrainBrake` is true and player is inside a locomotive.
+      * **Throttle / Dynamic Brake level** with dynamic progress bar - if `showThrottle` is true and player is inside a locomotive cab. Displays dynamic brake in **blue** (`DynB X/Y` or `DynB X%`) when applied (`DynamicBrakeValue > 0.01`), or throttle in **green** (`Trot X/Y` or `Trot X%`) when accelerating/idle.
+      * **Locomotive (independent) brake level** with yellow progress bar - if `showLocoBrake` is true and player is inside a locomotive cab.
+      * **Train brake level** with red progress bar - if `showTrainBrake` is true and player is inside a locomotive cab.
       * **Consist size & Length** combined in a single line (e.g. `Cars: 2  |  Length: 20.4 m`) - based on `showCars` and `showLength`.
       * **Mass, Cargo, and Tare** combined in a single line (e.g. `Mass: 112.1 t (C: 60.0 t / T: 52.1 t)`) - if `showMass` is true.
       * **Brakes status group** combined in a single line (e.g. `B: L: OK  |  Rbp: 4.85 bar  |  HB: 0/2`) - based on `showBrakeLine`, `showRearPressure`, and `showHandbrake`.
       * **Effective train braking percentage** (e.g. `Braked Mass: 27%`) - if `showBrakedMass` is true.
       * **Low resource warning alerts** (orange text with ⚠️) - if `showResourceAlerts` is true.
       * **Active Hazmat warning** (colored **yellow** if `HazmatCarCount > 0`).
+  * `private void DrawControlBar(string label, float value, Color color, string valueText = null)`: Draws a custom progress bar featuring a 1px high-contrast outline border and a colored fill proportioned to the control value (`Mathf.Clamp01(value)`).
 
 ---
 
@@ -172,7 +173,7 @@ All patches are implemented inside `MuseumLocoTrackerPatch` using static nested 
 
 ### Tracking Registry
 * `private static readonly HashSet<TrainCar> TrackedLocos = new HashSet<TrainCar>();`
-Keeps a persistent registry of all stream-loaded locomotives that meet tracking conditions to avoid duplicate calculations.
+Keeps a persistent registry of all stream-loaded museum locomotives in memory (`playerSpawnedCar == true` and powered loco type), independent of user display settings.
 
 ---
 
@@ -180,19 +181,18 @@ Keeps a persistent registry of all stream-loaded locomotives that meet tracking 
 * **Target Method**: `void Start()` on `TrainCar`
 * **Trigger Point**: Fired when a train car game object is fully initialized in the active game stream.
 * **Logic Flow**:
-  1. Validates that the mod is enabled and the instance is valid.
-  2. Evaluates eligibility using `ShouldTrackLocomotive(TrainCar)`.
+  1. Evaluates eligibility using `IsMuseumLocomotive(TrainCar)`.
      * Conditions to track:
        * **Must be player-spawned**: `car.playerSpawnedCar == true`.
        * **Must be a powered locomotive**: Excludes non-loco rolling stock, freight cars, `Tender` instances, and the `LocoDE6Slug` booster unit.
        * Powered locomotive identification enums: `LocoShunter` (DE2), `LocoSteamHeavy` (S282), `LocoS060` (S060), `LocoRailbus`, `LocoDM1U`, `LocoDiesel` (DE6), `LocoDH4`, `LocoDM3`, `LocoMicroshunter` (BE2).
-  3. If eligible, runs `RegisterAndExpose(TrainCar)`:
+  2. If eligible, runs `RegisterLocomotive(TrainCar)`:
      * Adds the car instance to the `TrackedLocos` registry.
      * Attaches a `DynamicFastTravelDestination` component if not already present.
      * Re-targets the marker style to `FastTravelDestination.MarkerType.Caboose`.
      * Updates the map title to `[Museum] {ModelName} ({CarId})` (e.g. `[Museum] DE6 (DE6-081)`).
-     * Flags `showOnMap = true` and updates marker visibility.
-  4. If ineligible, runs `UnregisterAndHide(TrainCar)` to ensure standard rolling stock doesn't clutter the map.
+     * Evaluates `ShouldDrawLocomotive(TrainCar)` and updates marker visibility accordingly.
+  3. If ineligible, runs `UnregisterLocomotive(TrainCar)` to ensure standard rolling stock doesn't clutter the map.
 
 ---
 
@@ -208,7 +208,13 @@ Keeps a persistent registry of all stream-loaded locomotives that meet tracking 
 * **Target Method**: `void RefreshMarkerVisibility()` on `FastTravelDestination`
 * **Trigger Point**: Fired when the game map updates visibility parameters for teleport/caboose destinations.
 * **Logic Flow**:
-  * Intercepts visibility updates. If the associated game object contains a `TrainCar` component registered in the `TrackedLocos` registry, it forces `showOnMap = true` to override base game rules that hide inactive cars.
+  * Intercepts visibility updates. If the associated game object contains a `TrainCar` component registered in the `TrackedLocos` registry, it dynamically sets `showOnMap = ShouldDrawLocomotive(trainCar)` based on active user settings.
+
+---
+
+### Live Setting Synchronization (`UpdateAllLocomotives`)
+* Iterates through all registered locomotives in `TrackedLocos` and updates `showOnMap` and `RefreshMarkerVisibility()`.
+* Invoked whenever settings are changed in `Main.OnGUI`, saved in `Main.OnSaveGUI`, or the mod is toggled in `Main.OnToggle`.
 
 ---
 
@@ -245,6 +251,6 @@ An automated PowerShell script [package.ps1](file:///c:/Users/dmytr/source/repos
   ```powershell
   powershell -ExecutionPolicy Bypass -File .\package.ps1
   ```
-* **Output Package**: `dist/UnrestoredMuseumLocoTracker-v1.0.0.zip` containing:
+* **Output Package**: `dist/UnrestoredMuseumLocoTracker-v1.0.1.zip` containing:
   * `UnrestoredMuseumLocoTracker/info.json`
   * `UnrestoredMuseumLocoTracker/DerailValleyMuseumMap.dll`

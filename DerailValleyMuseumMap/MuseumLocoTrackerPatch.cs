@@ -9,37 +9,37 @@ namespace DerailValleyMuseumMap
 {
     public static class MuseumLocoTrackerPatch
     {
-        // Central HashSet registry to remember tracked locomotives
+        // Central HashSet registry to remember all tracked museum locomotives in memory
         private static readonly HashSet<TrainCar> TrackedLocos = new HashSet<TrainCar>();
 
-        // 1. Hook into TrainCar.Start on spawn
+        // 1. Hook into TrainCar.Start on spawn / stream-in
         [HarmonyPatch(typeof(TrainCar), "Start")]
         public static class TrainCar_Start_Patch
         {
             [HarmonyPostfix]
             public static void Postfix(TrainCar __instance)
             {
-                if (!Main.Enabled || __instance == null) return;
+                if (__instance == null) return;
 
                 try
                 {
-                    if (ShouldTrackLocomotive(__instance))
+                    if (IsMuseumLocomotive(__instance))
                     {
-                        RegisterAndExpose(__instance);
+                        RegisterLocomotive(__instance);
                     }
                     else
                     {
-                        UnregisterAndHide(__instance);
+                        UnregisterLocomotive(__instance);
                     }
                 }
                 catch (Exception ex)
                 {
-                    Main.Mod.Logger.Error($"[DVMM-Error] Start_Postfix failed for {__instance?.ID}: {ex}");
+                    Main.Mod?.Logger.Error($"[DVMM-Error] Start_Postfix failed for {__instance?.ID}: {ex}");
                 }
             }
         }
 
-        // 2. Hook into TrainCar.OnDestroy for memory cleanup when cars unstream
+        // 2. Hook into TrainCar.OnDestroy for memory cleanup when cars unstream or get deleted
         [HarmonyPatch(typeof(TrainCar), "OnDestroy")]
         public static class TrainCar_OnDestroy_Patch
         {
@@ -53,48 +53,54 @@ namespace DerailValleyMuseumMap
             }
         }
 
-        // 3. Force visibility on every map refresh event using the HashSet
+        // 3. Dynamically enforce visibility on map refresh events based on current settings
         [HarmonyPatch(typeof(FastTravelDestination), "RefreshMarkerVisibility")]
         public static class FastTravelDestination_Refresh_Patch
         {
             [HarmonyPrefix]
             public static void Prefix(FastTravelDestination __instance)
             {
-                if (!Main.Enabled || __instance == null) return;
+                if (__instance == null) return;
 
                 var trainCar = __instance.GetComponent<TrainCar>();
-                if (trainCar != null)
+                if (trainCar != null && TrackedLocos.Contains(trainCar))
                 {
-                    if (TrackedLocos.Contains(trainCar))
-                    {
-                        // Ensure it is never hidden by game updates
-                        __instance.showOnMap = true;
-                    }
+                    __instance.showOnMap = ShouldDrawLocomotive(trainCar);
                 }
             }
         }
 
         /// <summary>
-        /// Filters locomotives based on user criteria (Excludes PlayerSpawned == false and non-loco slugs/tenders).
+        /// Identifies whether a TrainCar is an unrestored museum locomotive (independent of user display settings).
         /// </summary>
-        private static bool ShouldTrackLocomotive(TrainCar car)
+        public static bool IsMuseumLocomotive(TrainCar car)
         {
             if (car == null) return false;
-
-            // Check if museum tracking is enabled globally in settings
-            if (Main.Settings == null || !Main.Settings.enableMuseumMapTracker)
-                return false;
 
             // 1. Must be a powered locomotive type (exclude DE6 Slugs and Tenders)
             bool isLoco = car.IsLoco || IsLocomotiveEnum(car.carType);
             if (!isLoco || car.carType == TrainCarType.Tender || car.carType == TrainCarType.LocoDE6Slug)
                 return false;
 
-            // 2. Exclude cars where playerSpawnedCar is false
+            // 2. Must be a player-spawned car (unrestored museum loco placed in world)
             if (!car.playerSpawnedCar)
                 return false;
 
-            // 3. Evaluate individual locomotive filters
+            return true;
+        }
+
+        /// <summary>
+        /// Evaluates whether a museum locomotive should currently be drawn on the map based on active settings.
+        /// </summary>
+        public static bool ShouldDrawLocomotive(TrainCar car)
+        {
+            if (car == null) return false;
+
+            if (!Main.Enabled) return false;
+
+            if (Main.Settings == null || !Main.Settings.enableMuseumMapTracker)
+                return false;
+
             switch (car.carType)
             {
                 case TrainCarType.LocoShunter:
@@ -134,8 +140,10 @@ namespace DerailValleyMuseumMap
             }
         }
 
-        private static void RegisterAndExpose(TrainCar car)
+        public static void RegisterLocomotive(TrainCar car)
         {
+            if (car == null) return;
+
             if (!TrackedLocos.Contains(car))
             {
                 TrackedLocos.Add(car);
@@ -155,13 +163,14 @@ namespace DerailValleyMuseumMap
                 string carId = !string.IsNullOrEmpty(car.ID) ? car.ID : car.carLivery?.id ?? "Loco";
 
                 ftDest.SetMarkerName($"[Museum] {modelName} ({carId})");
-                ftDest.showOnMap = true;
-                ftDest.RefreshMarkerVisibility();
+                UpdateLocoVisibility(car);
             }
         }
 
-        private static void UnregisterAndHide(TrainCar car)
+        public static void UnregisterLocomotive(TrainCar car)
         {
+            if (car == null) return;
+
             if (TrackedLocos.Contains(car))
             {
                 TrackedLocos.Remove(car);
@@ -172,6 +181,51 @@ namespace DerailValleyMuseumMap
             {
                 ftDest.showOnMap = false;
                 ftDest.RefreshMarkerVisibility();
+            }
+        }
+
+        public static void UpdateLocoVisibility(TrainCar car)
+        {
+            if (car == null) return;
+
+            var ftDest = car.GetComponent<DynamicFastTravelDestination>();
+            if (ftDest != null)
+            {
+                ftDest.showOnMap = ShouldDrawLocomotive(car);
+                ftDest.RefreshMarkerVisibility();
+            }
+        }
+
+        /// <summary>
+        /// Updates the visibility of all tracked museum locomotives whenever user settings change.
+        /// </summary>
+        public static void UpdateAllLocomotives()
+        {
+            try
+            {
+                TrackedLocos.RemoveWhere(car => car == null);
+
+                // Discover any existing museum cars in case they were spawned before mod load
+                var allFoundCars = UnityEngine.Object.FindObjectsOfType<TrainCar>();
+                if (allFoundCars != null)
+                {
+                    foreach (var car in allFoundCars)
+                    {
+                        if (car != null && IsMuseumLocomotive(car) && !TrackedLocos.Contains(car))
+                        {
+                            RegisterLocomotive(car);
+                        }
+                    }
+                }
+
+                foreach (var car in TrackedLocos)
+                {
+                    UpdateLocoVisibility(car);
+                }
+            }
+            catch (Exception ex)
+            {
+                Main.Mod?.Logger.Error($"[DVMM-Error] UpdateAllLocomotives failed: {ex}");
             }
         }
 

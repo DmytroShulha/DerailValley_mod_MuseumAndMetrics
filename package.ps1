@@ -27,7 +27,9 @@ Copy-Item $dllPath $stageDir
 Copy-Item $infoPath $stageDir
 
 Write-Host "4. Packaging mod zip..."
-$zipPath = Join-Path $distDir "UnrestoredMuseumLocoTracker-v1.0.0.zip"
+$infoJson = Get-Content $infoPath | ConvertFrom-Json
+$version = if ($infoJson.Version) { $infoJson.Version } else { "1.0.1" }
+$zipPath = Join-Path $distDir "UnrestoredMuseumLocoTracker-v$version.zip"
 Compress-Archive -Path $stageDir -DestinationPath $zipPath -Force
 
 Write-Host "5. Cleaning up temporary files..."

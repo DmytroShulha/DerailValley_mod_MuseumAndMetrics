@@ -7,7 +7,6 @@ using UnityModManagerNet;
 
 namespace DerailValleyMuseumMap
 {
-
     public static class Main
     {
         public static UnityModManager.ModEntry Mod;
@@ -22,6 +21,7 @@ namespace DerailValleyMuseumMap
         {
             Mod = modEntry;
             Settings = UnityModManager.ModSettings.Load<Settings>(modEntry);
+            Enabled = true;
             Mod.OnToggle = OnToggle;
             Mod.OnGUI = OnGUI;
             Mod.OnSaveGUI = OnSaveGUI;
@@ -52,6 +52,7 @@ namespace DerailValleyMuseumMap
         {
             Enabled = value;
             Mod.Logger.Log($"[DerailValleyMuseumMap] Mod Toggled: {(Enabled ? "Enabled" : "Disabled")}");
+            MuseumLocoTrackerPatch.UpdateAllLocomotives();
             return true;
         }
 
@@ -59,29 +60,54 @@ namespace DerailValleyMuseumMap
         {
             if (Settings == null) Settings = new Settings();
 
+            bool museumSettingsChanged = false;
+
             // Section Museum
             GUILayout.BeginVertical("box");
             GUILayout.Label("<b>Museum Tracking</b>");
-            Settings.enableMuseumMapTracker = GUILayout.Toggle(
+            bool newEnableMuseum = GUILayout.Toggle(
                 Settings.enableMuseumMapTracker,
                 " Show Museum Trains"
             );
+            if (newEnableMuseum != Settings.enableMuseumMapTracker)
+            {
+                Settings.enableMuseumMapTracker = newEnableMuseum;
+                museumSettingsChanged = true;
+            }
 
             if (Settings.enableMuseumMapTracker)
             {
                 GUILayout.BeginHorizontal();
                 GUILayout.Space(20);
                 GUILayout.BeginVertical();
-                Settings.trackDE2 = GUILayout.Toggle(Settings.trackDE2, " DE2");
-                Settings.trackS282 = GUILayout.Toggle(Settings.trackS282, " S282");
-                Settings.trackS060 = GUILayout.Toggle(Settings.trackS060, " S060");
-                Settings.trackDM3 = GUILayout.Toggle(Settings.trackDM3, " DM3");
-                Settings.trackDH4 = GUILayout.Toggle(Settings.trackDH4, " DH4");
-                Settings.trackDE6 = GUILayout.Toggle(Settings.trackDE6, " DE6");
+
+                bool newDE2 = GUILayout.Toggle(Settings.trackDE2, " DE2");
+                if (newDE2 != Settings.trackDE2) { Settings.trackDE2 = newDE2; museumSettingsChanged = true; }
+
+                bool newS282 = GUILayout.Toggle(Settings.trackS282, " S282");
+                if (newS282 != Settings.trackS282) { Settings.trackS282 = newS282; museumSettingsChanged = true; }
+
+                bool newS060 = GUILayout.Toggle(Settings.trackS060, " S060");
+                if (newS060 != Settings.trackS060) { Settings.trackS060 = newS060; museumSettingsChanged = true; }
+
+                bool newDM3 = GUILayout.Toggle(Settings.trackDM3, " DM3");
+                if (newDM3 != Settings.trackDM3) { Settings.trackDM3 = newDM3; museumSettingsChanged = true; }
+
+                bool newDH4 = GUILayout.Toggle(Settings.trackDH4, " DH4");
+                if (newDH4 != Settings.trackDH4) { Settings.trackDH4 = newDH4; museumSettingsChanged = true; }
+
+                bool newDE6 = GUILayout.Toggle(Settings.trackDE6, " DE6");
+                if (newDE6 != Settings.trackDE6) { Settings.trackDE6 = newDE6; museumSettingsChanged = true; }
+
                 GUILayout.EndVertical();
                 GUILayout.EndHorizontal();
             }
             GUILayout.EndVertical();
+
+            if (museumSettingsChanged)
+            {
+                MuseumLocoTrackerPatch.UpdateAllLocomotives();
+            }
 
             GUILayout.Space(10);
 
@@ -129,11 +155,10 @@ namespace DerailValleyMuseumMap
             GUILayout.EndVertical();
         }
 
-
-
         private static void OnSaveGUI(UnityModManager.ModEntry modEntry)
         {
             Settings.Save(modEntry);
+            MuseumLocoTrackerPatch.UpdateAllLocomotives();
         }
     }
 }
